@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Absensi Santri PP</title>
+<style>
+*{box-sizing:border-box}body{font-family:sans-serif;background:#f0fdf4;margin:0;padding:12px;color:#1a2e1a}
+h1{text-align:center;color:#166534;font-size:22px} .card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 2px 8px #0001}
+label{font-weight:700;font-size:14px} input,select,button{width:100%;padding:12px;margin:6px 0 12px;border-radius:10px;border:1px solid #bbf7d0;font-size:15px}
+button{background:#16a34a;color:#fff;border:none;font-weight:700;cursor:pointer} button.sec{background:#fff;color:#166534;border:2px solid #16a34a}
+.tabs{display:flex;gap:6px} .tabs button{flex:1} .tabs button.active{background:#14532d}
+table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #dcfce7;padding:6px;text-align:left} th{background:#dcfce7}
+.row-late{background:#fef9c3!important}
+</style></head><body>
+<h1>🌿 Absensi Santri PP</h1>
+<div class="tabs"><button class="active" onclick="show('absen',this)">Absensi</button><button onclick="show('rekap',this)">Rekap</button><button onclick="show('kelola',this)">Kelola Santri</button></div>
+<div id="absen" class="card">
+<label>Tanggal</label><input type="date" id="tanggal">
+<label>Kelas</label><select id="kelas"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select>
+<button class="sec" onclick="loadSantri()">Tampilkan Santri</button>
+<div id="list"></div>
+<button onclick="simpan()">💾 SIMPAN ABSENSI</button><p id="msg"></p>
+</div>
+<div id="rekap" class="card" style="display:none">
+<label>Kelas</label><select id="rKelas"><option value="">Semua</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select>
+<label>Dari Tanggal</label><input type="date" id="rDari"><label>Sampai</label><input type="date" id="rSampai">
+<button onclick="loadRekap()">Lihat Rekap</button>
+<button class="sec" onclick="window.print()">📄 Download / Print PDF</button>
+<div id="rekapHasil"></div></div>
+<div id="kelola" class="card" style="display:none">
+<label>Nama Santri Baru</label><input id="nNama" placeholder="Contoh: Aisyah">
+<label>Kelas</label><select id="nKelas"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select>
+<button onclick="tambahSantri()">+ Tambah Santri</button>
+<div id="daftarSantri"></div></div>
+<script>
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz0B783Ky14OdwnvQej2M5BwLsi6QM6Fwy3JFzUdXiHXeKMvfVbMU_tldXm_3wRVi-kbw/exec";
+document.getElementById('tanggal').valueAsDate = new Date();
+let santriData=[];
+function show(id,btn){['absen','rekap','kelola'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));btn.classList.add('active'); if(id==='kelola') loadDaftar();}
+async function loadSantri(){
+ const kelas=document.getElementById('kelas').value;
+ const r=await fetch(SCRIPT_URL+"?action=getSantri"); santriData=await r.json();
+ const fil=santriData.filter(s=>s.kelas==kelas);
+ if(!fil.length){document.getElementById('list').innerHTML="<p>Belum ada santri kelas "+kelas+". Tambah di menu Kelola Santri.</p>";return;}
+ let h=`<table><tr><th>Nama</th><th>Status</th><th>Jam</th><th>Ket</th></tr>`;
+ fil.forEach((s,i)=>{h+=`<tr id="row${i}"><td>${s.nama}</td><td><select id="st${i}" onchange="cekTelat(${i})"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></td><td><input type="time" id="jam${i}" value="07:00" onchange="cekTelat(${i})"></td><td><input id="ket${i}" placeholder="..."></td></tr>`});
+ h+=`</table>`; document.getElementById('list').innerHTML=h;
+}
+function cekTelat(i){
+ const jam=document.getElementById('jam'+i).value; const st=document.getElementById('st'+i);
+ const row=document.getElementById('row'+i);
+ if(st.value==='Hadir' && jam>'07:05'){row.classList.add('row-late'); document.getElementById('ket'+i).value='Terlambat '+jam;}
+ else row.classList.remove('row-late');
+}
+async function simpan(){
+ const tanggal=document.getElementById('tanggal').value; const kelas=document.getElementById('kelas').value;
+ const fil=santriData.filter(s=>s.kelas==kelas);
+ const rows=fil.map((s,i)=>{let st=document.getElementById('st'+i).value; let jam=document.getElementById('jam'+i).value; let ket=document.getElementById('ket'+i).value; if(st==='Hadir'&&jam>'07:05') st='Terlambat'; return {nama:s.nama,status:st,jam, keterangan:ket};});
+ document.getElementById('msg').innerText="Menyimpan...";
+ await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({type:'saveAbsensi',tanggal,kelas,rows})});
+ document.getElementById('msg').innerText="✅ Tersimpan ke Google Sheets!";
+}
+async function loadDaftar(){
+ const r=await fetch(SCRIPT_URL+"?action=getSantri"); const d=await r.json();
+ let h="<table><tr><th>Nama</th><th>Kelas</th><th></th></tr>"; d.forEach(s=>{h+=`<tr><td>${s.nama}</td><td>${s.kelas}</td><td><button onclick="hapus('${s.nama}','${s.kelas}')">Hapus</button></td></tr>`}); h+="</table>";
+ document.getElementById('daftarSantri').innerHTML=h;
+}
+async function tambahSantri(){ const nama=document.getElementById('nNama').value.trim(); const kelas=document.getElementById('nKelas').value; if(!nama) return alert('Isi nama dulu'); await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({type:'addSantri',nama,kelas})}); document.getElementById('nNama').value=''; loadDaftar(); alert('Ditambah!');}
+async function hapus(nama,kelas){ if(!confirm('Hapus '+nama+'?')) return; await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({type:'deleteSantri',nama,kelas})}); loadDaftar();}
+async function loadRekap(){
+ const r=await fetch(SCRIPT_URL+"?action=getAbsensi"); let d=await r.json();
+ const k=document.getElementById('rKelas').value, dari=document.getElementById('rDari').value, sampai=document.getElementById('rSampai').value;
+ d=d.filter(x=>{ if(k&&x.kelas!=k) return false; if(dari&&String(x.tanggal).slice(0,10)<dari) return false; if(sampai&&String(x.tanggal).slice(0,10)>sampai) return false; return true;});
+ const map={}; d.forEach(x=>{ if(!map[x.nama]) map[x.nama]={nama:x.nama,kelas:x.kelas,Hadir:0,Terlambat:0,Izin:0,Sakit:0,Alpa:0}; if(map[x.nama][x.status]!==undefined) map[x.nama][x.status]++;});
+ let h=`<table><tr><th>Nama</th><th>Kelas</th><th>Hadir</th><th>Terlambat</th><th>Izin</th><th>Sakit</th><th>Alpa</th></tr>`; Object.values(map).forEach(m=>{h+=`<tr><td>${m.nama}</td><td>${m.kelas}</td><td>${m.Hadir}</td><td>${m.Terlambat}</td><td>${m.Izin}</td><td>${m.Sakit}</td><td>${m.Alpa}</td></tr>`}); h+=`</table><p>Total data: ${d.length}</p>`;
+ document.getElementById('rekapHasil').innerHTML=h;
+}
+</script></body></html>
