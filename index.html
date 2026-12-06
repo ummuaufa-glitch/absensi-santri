@@ -23,34 +23,40 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 <h2 style="margin:0">📚 Absensi Santri - Ma'had Ummu Aufa</h2>
 <p style="color:#666;font-size:13px">Jam WIB • Datang setelah 07.05 = Terlambat • Pindah kelas aman, data tidak hilang</p>
 <div class="tabs"><button class="on" onclick="show('absen',this)">Absen</button><button onclick="show('rekap',this)">Rekap</button><button onclick="show('kelola',this)">Kelola Santri</button></div>
-
 <div id="absen">
-<div class="warn">💡 <b>Cara paling gampang:</b> Isi Kelas 7 (Aisyah) → pindah ke Kelas 8 isi Rani → balik lagi ke Kelas 7, data Aisyah <b>masih ada</b>. Jangan tutup web sebelum klik <b>SIMPAN</b>. <br><span id="statusDraft" class="saved">✅ Aman</span></div>
+<div class="warn">💡 Isi Kelas 7 → pindah ke Kelas 8 → balik lagi ke Kelas 7, data masih ada. Jangan tutup web sebelum klik <b>SIMPAN</b>. <br><span id="statusDraft" class="saved">✅ Aman</span></div>
 <div class="row"><div><label>Tanggal</label><input type="date" id="tanggal"></div><div><label>Kelas</label><select id="kelas"><option value="7">Kelas 7</option><option value="8">Kelas 8</option><option value="9">Kelas 9</option><option value="10">Kelas 10</option><option value="11">Kelas 11</option></select></div><div style="align-self:end"><button class="sec" onclick="loadSantri()">Tampilkan Santri</button></div></div>
 <div id="list"></div>
 <div class="row" style="margin-top:12px"><div><button onclick="simpanAbsensi()">💾 SIMPAN KELAS INI</button></div><div><button class="sec" onclick="simpanSemua()">💾 SIMPAN SEMUA KELAS</button></div></div>
 <div id="pesan" style="font-weight:700;margin-top:8px"></div>
 </div>
-
 <div id="rekap" style="display:none">
 <div class="row"><div><label>Kelas</label><select id="rKelas"><option value="">Semua</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select></div><div><label>Dari Tanggal</label><input type="date" id="rDari"></div><div><label>Sampai</label><input type="date" id="rSampai"></div></div>
 <button onclick="loadRekap()">🔍 Lihat Rekap</button>
 <button class="sec" onclick="window.print()">🖨️ Download / Print PDF</button>
 <div id="rekapHasil" style="margin-top:12px"></div>
 </div>
-
 <div id="kelola" style="display:none">
 <div class="row"><div><label>Nama Santri Baru</label><input id="nNama" placeholder="Contoh: Aisyah"></div><div><label>Kelas</label><select id="nKelas"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select></div></div>
 <button onclick="tambahSantri()">+ Tambah Santri</button>
 <div id="daftarSantri" style="margin-top:12px"></div>
 </div>
 </div>
-
 <script>
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz0B783KyI40dwnvQej2M5BwLsi6QM6Fwy3JFzUdXiHXeKMvFvbMU_t1dXm_3wRVi-kbw/exec";
 document.getElementById('tanggal').valueAsDate = new Date();
 function jamWIB(){ return new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}); }
 function show(id,btn){ ['absen','rekap','kelola'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none'); document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); if(id==='kelola') loadDaftar(); }
+// --- BACA NAMA DARI SHEET, BISA SEMUA FORMAT ---
+function norm(s){ return String(s||"").trim(); }
+function ambilNama(o){ return norm(o.nama||o.Nama||o.NAMA||o.name||o.Name||o.namasantri||o.NamaSantri||o.santri||o[0]||""); }
+function ambilKelas(o){ let k=o.kelas||o.Kelas||o.KELAS||o.class||o.Class||o[1]||""; return String(k).replace(/[^0-9]/g,""); }
+async function fetchSantri(){
+  // Coba 3 cara, yang mana aja yang dikasih Apps Script lama Tadz
+  let urls=[SCRIPT_URL+"?action=getSantri", SCRIPT_URL+"?action=getStudents", SCRIPT_URL+"?action=listSantri", SCRIPT_URL];
+  for(let u of urls){ try{ let r=await fetch(u); let j=await r.json(); let arr=Array.isArray(j)?j:(j.data||j.santri||j.students||[]); if(arr && arr.length) return arr; if(arr && j && Object.keys(j).length) { /* kalau j object tapi bukan array */ } }catch(e){} }
+  return [];
+}
 let draft = {}; let kelasAktif=""; let sudahDisimpan={}; let santriData=[];
 function simpanDraftDariLayar(){
   if(!kelasAktif) return; if(!draft[kelasAktif]) draft[kelasAktif]={};
@@ -66,9 +72,12 @@ function updateDraft(){
 async function loadSantri(){
   simpanDraftDariLayar();
   const kelas=document.getElementById('kelas').value; kelasAktif=kelas;
-  const r=await fetch(SCRIPT_URL+"?action=getSantri"); santriData=await r.json();
+  document.getElementById('list').innerHTML="Memuat...";
+  santriData=await fetchSantri();
+  // Normalisasi semua jadi {nama, kelas}
+  santriData=santriData.map(o=>({nama:ambilNama(o), kelas:ambilKelas(o)} )).filter(x=>x.nama);
   const fil=santriData.filter(s=>s.kelas==kelas);
-  if(!fil.length){ document.getElementById('list').innerHTML="<p>Belum ada santri kelas "+kelas+". Tambah di menu Kelola Santri.</p>"; return; }
+  if(!fil.length){ document.getElementById('list').innerHTML="<p>Belum ada santri kelas "+kelas+". Cek di Kelola Santri, atau total santri terbaca: "+santriData.length+"<br>Kelas yang terbaca: "+[...new Set(santriData.map(x=>x.kelas))].join(", ")+"</p>"; return; }
   let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang (WIB)</th><th>Jam Pulang</th><th>Ket</th><th></th></tr>';
   fil.forEach(s=>{
     const d=(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:jamWIB(),jamPulang:"17:00",keterangan:""};
@@ -97,13 +106,14 @@ async function simpanSemua(){
 async function loadRekap(){
   const k=document.getElementById("rKelas").value, d=document.getElementById("rDari").value, s=document.getElementById("rSampai").value;
   const r=await fetch(SCRIPT_URL+`?action=getRekap&kelas=${k}&dari=${d}&sampai=${s}`); const data=await r.json();
+  let arr=Array.isArray(data)?data:(data.data||[]);
   let h='<table><tr><th>Tanggal</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th></tr>';
-  data.forEach(x=>h+=`<tr><td>${x.tanggal}</td><td>${x.nama}</td><td>${x.kelas}</td><td>${x.status}</td><td>${x.jamDatang}</td><td>${x.jamPulang}</td></tr>`);
+  arr.forEach(x=>h+=`<tr><td>${x.tanggal||x.Tanggal||""}</td><td>${ambilNama(x)||x.nama||""}</td><td>${ambilKelas(x)||x.kelas||""}</td><td>${x.status||x.Status||""}</td><td>${x.jamDatang||x.jam_datang||""}</td><td>${x.jamPulang||x.jam_pulang||""}</td></tr>`);
   document.getElementById("rekapHasil").innerHTML=h+'</table>';
 }
 async function loadDaftar(){
-  const r=await fetch(SCRIPT_URL+"?action=getSantri"); const d=await r.json();
-  document.getElementById("daftarSantri").innerHTML=d.map(x=>`<div>${x.nama} - Kelas ${x.kelas}</div>`).join("");
+  const d=await fetchSantri(); const normed=d.map(o=>({nama:ambilNama(o), kelas:ambilKelas(o)} )).filter(x=>x.nama);
+  document.getElementById("daftarSantri").innerHTML=normed.map(x=>`<div>${x.nama} - Kelas ${x.kelas}</div>`).join("") || "Belum terbaca";
 }
 async function tambahSantri(){
   const nama=document.getElementById("nNama").value.trim(), kelas=document.getElementById("nKelas").value; if(!nama){alert("Isi nama dulu");return;}
