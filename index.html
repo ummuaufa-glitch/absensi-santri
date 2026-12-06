@@ -9,12 +9,16 @@ button{background:#16a34a;color:#fff;border:none;font-weight:700;cursor:pointer}
 .tabs{display:flex;gap:6px} .tabs button{flex:1} .tabs button.active{background:#14532d}
 table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid #dcfce7;padding:6px;text-align:left} th{background:#dcfce7}
 .row-late{background:#fef9c3!important}
+.telat-badge{background:#fde68a;color:#92400e;font-weight:700;padding:2px 6px;border-radius:6px;font-size:12px}
+.kecil{font-size:12px;color:#666}
 </style></head><body>
 <h1>🌿 Absensi Santri PP</h1>
 <div class="tabs"><button class="active" onclick="show('absen',this)">Absensi</button><button onclick="show('rekap',this)">Rekap</button><button onclick="show('kelola',this)">Kelola Santri</button></div>
 <div id="absen" class="card">
 <label>Tanggal</label><input type="date" id="tanggal">
 <label>Kelas</label><select id="kelas"><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option></select>
+<label>Batas Telat (bisa diubah)</label><input type="time" id="batasTelat" value="07:05">
+<p class="kecil">Datang lebih dari jam ini = 🔴 TELAT. Jam otomatis WIB (Asia/Jakarta), tapi bisa diubah manual.</p>
 <button class="sec" onclick="loadSantri()">Tampilkan Santri</button>
 <div id="list"></div>
 <button onclick="simpan()">💾 SIMPAN ABSENSI</button><p id="msg"></p>
@@ -34,26 +38,30 @@ table{width:100%;border-collapse:collapse;font-size:13px} th,td{border:1px solid
 const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz0B783Ky14OdwnvQej2M5BwLsi6QM6Fwy3JFzUdXiHXeKMvfVbMU_tldXm_3wRVi-kbw/exec";
 document.getElementById('tanggal').valueAsDate = new Date();
 let santriData=[];
+function jamWIB(){ return new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}); }
 function show(id,btn){['absen','rekap','kelola'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('active'));btn.classList.add('active'); if(id==='kelola') loadDaftar();}
 async function loadSantri(){
  const kelas=document.getElementById('kelas').value;
  const r=await fetch(SCRIPT_URL+"?action=getSantri"); santriData=await r.json();
  const fil=santriData.filter(s=>s.kelas==kelas);
  if(!fil.length){document.getElementById('list').innerHTML="<p>Belum ada santri kelas "+kelas+". Tambah di menu Kelola Santri.</p>";return;}
- let h=`<table><tr><th>Nama</th><th>Status</th><th>Jam</th><th>Ket</th></tr>`;
- fil.forEach((s,i)=>{h+=`<tr id="row${i}"><td>${s.nama}</td><td><select id="st${i}" onchange="cekTelat(${i})"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></td><td><input type="time" id="jam${i}" value="07:00" onchange="cekTelat(${i})"></td><td><input id="ket${i}" placeholder="..."></td></tr>`});
+ let h=`<table><tr><th>Nama</th><th>Status</th><th>Jam Datang (WIB)</th><th>Jam Pulang (WIB)</th><th>Ket</th></tr>`;
+ fil.forEach((s,i)=>{h+=`<tr id="row${i}"><td>${s.nama}<br><span id="badge${i}"></span></td><td><select id="st${i}" onchange="cekTelat(${i})"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></td><td><input type="time" id="jamDatang${i}" value="${jamWIB()}" onchange="cekTelat(${i})"><button class="sec" style="padding:6px;font-size:12px" onclick="document.getElementById('jamDatang${i}').value=jamWIB();cekTelat(${i})">Isi Jam Sekarang</button></td><td><input type="time" id="jamPulang${i}" value=""><button class="sec" style="padding:6px;font-size:12px" onclick="document.getElementById('jamPulang${i}').value=jamWIB()">Pulang Sekarang</button><br><span class="kecil">Bisa 17.00 / lebih awal, bisa diubah manual</span></td><td><input id="ket${i}" placeholder="..."></td></tr>`});
  h+=`</table>`; document.getElementById('list').innerHTML=h;
+ fil.forEach((s,i)=>cekTelat(i));
 }
 function cekTelat(i){
- const jam=document.getElementById('jam'+i).value; const st=document.getElementById('st'+i);
- const row=document.getElementById('row'+i);
- if(st.value==='Hadir' && jam>'07:05'){row.classList.add('row-late'); document.getElementById('ket'+i).value='Terlambat '+jam;}
- else row.classList.remove('row-late');
+ const jam=document.getElementById('jamDatang'+i).value; const st=document.getElementById('st'+i);
+ const batas=document.getElementById('batasTelat').value||'07:05';
+ const row=document.getElementById('row'+i); const badge=document.getElementById('badge'+i);
+ if(st.value==='Hadir' && jam>batas){row.classList.add('row-late'); badge.innerHTML='<span class="telat-badge">🔴 TELAT</span>'; if(!document.getElementById('ket'+i).value.includes('Terlambat')) document.getElementById('ket'+i).value='Terlambat '+jam;}
+ else {row.classList.remove('row-late'); badge.innerHTML= st.value==='Hadir' ? '<span style="color:green;font-size:12px">🟢 Tepat Waktu</span>' : '';}
 }
 async function simpan(){
  const tanggal=document.getElementById('tanggal').value; const kelas=document.getElementById('kelas').value;
+ const batas=document.getElementById('batasTelat').value||'07:05';
  const fil=santriData.filter(s=>s.kelas==kelas);
- const rows=fil.map((s,i)=>{let st=document.getElementById('st'+i).value; let jam=document.getElementById('jam'+i).value; let ket=document.getElementById('ket'+i).value; if(st==='Hadir'&&jam>'07:05') st='Terlambat'; return {nama:s.nama,status:st,jam, keterangan:ket};});
+ const rows=fil.map((s,i)=>{let st=document.getElementById('st'+i).value; let jamDatang=document.getElementById('jamDatang'+i).value; let jamPulang=document.getElementById('jamPulang'+i).value; let ket=document.getElementById('ket'+i).value; if(st==='Hadir'&&jamDatang>batas) st='Terlambat'; return {nama:s.nama,status:st,jam:jamDatang,jamDatang,jamPulang,keterangan:ket};});
  document.getElementById('msg').innerText="Menyimpan...";
  await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({type:'saveAbsensi',tanggal,kelas,rows})});
  document.getElementById('msg').innerText="✅ Tersimpan ke Google Sheets!";
