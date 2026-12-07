@@ -77,6 +77,7 @@ async function loadSantri(){
 let absMap={};
 try{
 const tgl=document.getElementById('tanggal').value;
+  if(localStorage.getItem("terakhirTanggal")!==tgl){draft={};localStorage.setItem("terakhirTanggal",tgl);}
 const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl);
 const j=await r.json();
 const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
