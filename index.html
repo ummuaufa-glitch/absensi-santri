@@ -81,8 +81,8 @@ const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl);
 const j=await r.json();
 const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
 arr.forEach(a=>{const n=ambilNama(a); if(n){
-let jd=String(a.jamDatang||"").replaceAll(".",":").slice(0,5);
-let jp=String(a.jamPulang||"17:00").replaceAll(".",":").slice(0,5);
+let jd=(()=>{let s=String(a.jamDatang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
+let jp=(()=>{let s=String(a.jamPulang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
 absMap[n.trim()]={status:a.status||"Hadir",jamDatang:jd,jamPulang:jp,keterangan:a.keterangan||""};}});
   }catch(e){}
     let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
