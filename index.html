@@ -47,49 +47,57 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyucNnnKsWtWXempzzvH
 document.getElementById('tanggal').valueAsDate = new Date();
 function jamWIB(){ return new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}); }
 function show(id,btn){ ['absen','rekap','kelola'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none'); document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); if(id==='kelola') loadDaftar(); }
-// --- BACA NAMA DARI SHEET, BISA SEMUA FORMAT ---
 function norm(s){ return String(s||"").trim(); }
 function ambilNama(o){ return norm(o.nama||o.Nama||o.NAMA||o.name||o.Name||o.namasantri||o.NamaSantri||o.santri||o[0]||""); }
 function ambilKelas(o){ let k=o.kelas||o.Kelas||o.KELAS||o.class||o.Class||o[1]||""; return String(k).replace(/[^0-9]/g,""); }
 async function fetchSantri(){
-  // Coba 3 cara, yang mana aja yang dikasih Apps Script lama Tadz
   let urls=[SCRIPT_URL+"?action=getSantri", SCRIPT_URL+"?action=getStudents", SCRIPT_URL+"?action=listSantri", SCRIPT_URL];
-  for(let u of urls){ try{ let r=await fetch(u); let j=await r.json(); let arr=Array.isArray(j)?j:(j.data||j.santri||j.students||[]); if(arr && arr.length) return arr; if(arr && j && Object.keys(j).length) { /* kalau j object tapi bukan array */ } }catch(e){} }
+  for(let u of urls){ try{ let r=await fetch(u); let j=await r.json(); let arr=Array.isArray(j)?j:(j.data||j.santri||j.students||[]); if(arr && arr.length) return arr; }catch(e){} }
   return [];
 }
 let draft = {}; let kelasAktif=""; let sudahDisimpan={}; let santriData=[];
+function draftKey(){
+  const tgl=document.getElementById("tanggal").value;
+  return tgl+"_"+kelasAktif;
+}
 function simpanDraftDariLayar(){
-  if(!kelasAktif) return; if(!draft[kelasAktif]) draft[kelasAktif]={};
+  if(!kelasAktif) return;
+  const key=draftKey();
+  if(!draft[key]) draft[key]={};
   document.querySelectorAll("[data-nama]").forEach(tr=>{
-    draft[kelasAktif][tr.dataset.nama]={status:tr.querySelector(".status").value,jamDatang:tr.querySelector(".jamDatang").value,jamPulang:tr.querySelector(".jamPulang").value,keterangan:tr.querySelector(".ket").value};
+    draft[key][tr.dataset.nama]={status:tr.querySelector(".status").value,jamDatang:tr.querySelector(".jamDatang").value,jamPulang:tr.querySelector(".jamPulang").value,keterangan:tr.querySelector(".ket").value};
   }); updateDraft();
 }
 function updateDraft(){
-  const el=document.getElementById("statusDraft"); const tgl=document.getElementById("tanggal").value;
-  const belum=Object.keys(draft).filter(k=>draft[k]&&Object.keys(draft[k]).length>0&&!sudahDisimpan[k+tgl]);
-  el.innerHTML = belum.length>0 ? `<span class="unsaved">⚠️ Belum disimpan: Kelas ${belum.join(", ")} - Klik SIMPAN sebelum tutup web</span>` : `<span class="saved">✅ Aman - Tidak ada yang belum disimpan</span>`;
+  const el=document.getElementById("statusDraft");
+  const belum=Object.keys(draft).filter(k=>draft[k]&&Object.keys(draft[k]).length>0&&!sudahDisimpan[k]);
+  el.innerHTML = belum.length>0 ? `<span class="unsaved">⚠️ Belum disimpan: ${belum.join(", ")} - Klik SIMPAN sebelum tutup web</span>` : `<span class="saved">✅ Aman - Tidak ada yang belum disimpan</span>`;
 }
 async function loadSantri(){
   simpanDraftDariLayar();
   const kelas=document.getElementById('kelas').value; kelasAktif=kelas;
+  const tgl=document.getElementById('tanggal').value;
+  const key=draftKey();
   document.getElementById('list').innerHTML="Memuat...";
- santriData=await fetchSantri();
-let absMap={};
-try{
-const tgl=document.getElementById('tanggal').value;
-  if(localStorage.getItem("terakhirTanggal")!==tgl){draft={};localStorage.setItem("terakhirTanggal",tgl);}
-const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl);
-const j=await r.json();
-const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
-arr.forEach(a=>{const n=ambilNama(a); if(n){
-let jd=(()=>{let s=String(a.jamDatang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
-let jp=(()=>{let s=String(a.jamPulang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
-absMap[n.trim()]={status:a.status||"Hadir",jamDatang:jd,jamPulang:jp,keterangan:a.keterangan||""};}});
+  santriData=await fetchSantri();
+  let absMap={};
+  try{
+    const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl+"&kelas="+kelas);
+    const j=await r.json();
+    const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
+    arr.forEach(a=>{
+      const n=ambilNama(a); if(!n) return;
+      let jd=(()=>{let s=String(a.jamDatang||a.jam_datang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
+      let jp=(()=>{let s=String(a.jamPulang||a.jam_pulang||""); if(s.includes("T")) s=s.split("T")[1].slice(0,5); s=s.replaceAll(".",":"); if(s.length==4) s="0"+s; return s.slice(0,5);})();
+      absMap[n.trim()]={status:a.status||"Hadir",jamDatang:jd,jamPulang:jp,keterangan:a.keterangan||""};
+    });
   }catch(e){}
-    let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
-santriData.filter(s=>{let k=String(s.kelas||s.Kelas||""); let ka=String(kelasAktif||""); return !ka||k.includes(ka)||ka.includes(k)||k.replace(/\D/g,"")===ka.replace(/\D/g,"");}).forEach(s=>{
-const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:(tgl===new Date().toLocaleDateString('en-CA')?jamWIB():""),jamPulang:"",keterangan:""}
-  h+=`<tr data-nama="${s.nama}"><td><b>${s.nama}</b><br><span class="badge ${d.jamDatang>"07:05"?"telat":"aman"}">${d.jamDatang>"07:05"?"🔴 TELAT":"TEPAT WAKTU"}</span></td><td><select class="status"><option ${d.status==="Hadir"?"selected":""}>Hadir</option><option ${d.status==="Terlambat"?"selected":""}>Terlambat</option><option ${d.status==="Izin"?"selected":""}>Izin</option><option ${d.status==="Sakit"?"selected":""}>Sakit</option><option ${d.status==="Alfa"?"selected":""}>Alfa</option></select></td><td><input type="time" class="jamDatang" value="${d.jamDatang}"></td><td><input type="time" class="jamPulang" value="${d.jamPulang}"></td><td><input class="ket" value="${d.keterangan}" placeholder="Keterangan"></td><td><button type="button" onclick="isiSekarang(this)">⏰ Sekarang</button></td></tr>`;
+  const hariIni=new Date().toLocaleDateString('en-CA');
+  let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
+  santriData.filter(s=>{let k=String(s.kelas||s.Kelas||""); let ka=String(kelasAktif||""); return !ka||k.includes(ka)||ka.includes(k)||k.replace(/\D/g,"")===ka.replace(/\D/g,"");}).forEach(s=>{
+    const namaSantri=ambilNama(s)||s.nama;
+    const d=(absMap[namaSantri])||(draft[key]&&draft[key][namaSantri])||{status:"Hadir",jamDatang:(tgl===hariIni?jamWIB():""),jamPulang:"",keterangan:""};
+    h+=`<tr data-nama="${namaSantri}"><td><b>${namaSantri}</b><br><span class="badge ${d.jamDatang>"07:05"?"telat":"aman"}">${d.jamDatang>"07:05"?"🔴 TELAT":"TEPAT WAKTU"}</span></td><td><select class="status"><option ${d.status==="Hadir"?"selected":""}>Hadir</option><option ${d.status==="Terlambat"?"selected":""}>Terlambat</option><option ${d.status==="Izin"?"selected":""}>Izin</option><option ${d.status==="Sakit"?"selected":""}>Sakit</option><option ${d.status==="Alfa"?"selected":""}>Alfa</option></select></td><td><input type="time" class="jamDatang" value="${d.jamDatang}"></td><td><input type="time" class="jamPulang" value="${d.jamPulang}"></td><td><input class="ket" value="${d.keterangan}" placeholder="Keterangan"></td><td><button type="button" onclick="isiSekarang(this)">⏰ Sekarang</button></td></tr>`;
   });
   h+='</table>'; document.getElementById('list').innerHTML=h;
   document.querySelectorAll("[data-nama]").forEach(tr=>{
@@ -100,15 +108,21 @@ const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",
 }
 function isiSekarang(btn){ const tr=btn.closest("tr"); tr.querySelector(".jamDatang").value=jamWIB(); tr.querySelector(".jamDatang").dispatchEvent(new Event("change")); }
 async function simpanAbsensi(){
-  simpanDraftDariLayar(); const tanggal=document.getElementById("tanggal").value; const kelas=kelasAktif;
-  const rows=Object.entries(draft[kelas]||{}).map(([nama,v])=>({nama,...v})); if(!rows.length){alert("Tidak ada data");return;}
+  simpanDraftDariLayar(); const tanggal=document.getElementById("tanggal").value; const kelas=kelasAktif; const key=tanggal+"_"+kelas;
+  const rows=Object.entries(draft[key]||{}).map(([nama,v])=>({nama,...v})); if(!rows.length){alert("Tidak ada data");return;}
   document.getElementById("pesan").textContent="Menyimpan...";
   await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify({type:"saveAbsensi",tanggal,kelas,rows})});
-  sudahDisimpan[kelas+tanggal]=true; updateDraft(); document.getElementById("pesan").textContent="✅ Berhasil disimpan Kelas "+kelas;
+  sudahDisimpan[key]=true; updateDraft(); document.getElementById("pesan").textContent="✅ Berhasil disimpan Kelas "+kelas;
 }
 async function simpanSemua(){
   simpanDraftDariLayar(); const tanggal=document.getElementById("tanggal").value;
-  for(const kelas of Object.keys(draft)){ if(sudahDisimpan[kelas+tanggal]) continue; const rows=Object.entries(draft[kelas]||{}).map(([nama,v])=>({nama,...v})); if(!rows.length) continue; await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify({type:"saveAbsensi",tanggal,kelas,rows})}); sudahDisimpan[kelas+tanggal]=true; }
+  for(const key of Object.keys(draft)){
+    if(!key.startsWith(tanggal+"_")) continue;
+    if(sudahDisimpan[key]) continue;
+    const kelas=key.split("_")[1];
+    const rows=Object.entries(draft[key]||{}).map(([nama,v])=>({nama,...v})); if(!rows.length) continue;
+    await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify({type:"saveAbsensi",tanggal,kelas,rows})}); sudahDisimpan[key]=true;
+  }
   updateDraft(); document.getElementById("pesan").textContent="✅ Semua kelas berhasil disimpan";
 }
 async function loadRekap(){
@@ -127,7 +141,7 @@ async function tambahSantri(){
   const nama=document.getElementById("nNama").value.trim(), kelas=document.getElementById("nKelas").value; if(!nama){alert("Isi nama dulu");return;}
   await fetch(SCRIPT_URL,{method:"POST",body:JSON.stringify({type:"addSantri",nama,kelas})}); alert("Ditambah"); document.getElementById("nNama").value=""; loadDaftar();
 }
-window.addEventListener("beforeunload",(e)=>{ const tgl=document.getElementById("tanggal").value; const belum=Object.keys(draft).some(k=>draft[k]&&Object.keys(draft[k]).length>0&&!sudahDisimpan[k+tgl]); if(belum){e.preventDefault(); e.returnValue="";} });
+window.addEventListener("beforeunload",(e)=>{ const belum=Object.keys(draft).some(k=>draft[k]&&Object.keys(draft[k]).length>0&&!sudahDisimpan[k]); if(belum){e.preventDefault(); e.returnValue="";} });
 loadSantri();
 </script>
 </body>
