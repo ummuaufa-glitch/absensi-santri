@@ -73,15 +73,19 @@ async function loadSantri(){
   simpanDraftDariLayar();
   const kelas=document.getElementById('kelas').value; kelasAktif=kelas;
   document.getElementById('list').innerHTML="Memuat...";
-  santriData=await fetchSantri();
-  // Normalisasi semua jadi {nama, kelas}
-  santriData=santriData.map(o=>({nama:ambilNama(o), kelas:ambilKelas(o)} )).filter(x=>x.nama);
-  const fil=santriData.filter(s=>s.kelas==kelas);
-  if(!fil.length){ document.getElementById('list').innerHTML="<p>Belum ada santri kelas "+kelas+". Cek di Kelola Santri, atau total santri terbaca: "+santriData.length+"<br>Kelas yang terbaca: "+[...new Set(santriData.map(x=>x.kelas))].join(", ")+"</p>"; return; }
-  let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang (WIB)</th><th>Jam Pulang</th><th>Ket</th><th></th></tr>';
-  fil.forEach(s=>{
-    const d=(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:jamWIB(),jamPulang:"17:00",keterangan:""};
-    h+=`<tr data-nama="${s.nama}"><td><b>${s.nama}</b><br><span class="badge ${d.jamDatang>"07:05"?"telat":"aman"}">${d.jamDatang>"07:05"?"🔴 TELAT":"TEPAT WAKTU"}</span></td><td><select class="status"><option ${d.status==="Hadir"?"selected":""}>Hadir</option><option ${d.status==="Terlambat"?"selected":""}>Terlambat</option><option ${d.status==="Izin"?"selected":""}>Izin</option><option ${d.status==="Sakit"?"selected":""}>Sakit</option><option ${d.status==="Alfa"?"selected":""}>Alfa</option></select></td><td><input type="time" class="jamDatang" value="${d.jamDatang}"></td><td><input type="time" class="jamPulang" value="${d.jamPulang}"></td><td><input class="ket" value="${d.keterangan}" placeholder="Keterangan"></td><td><button type="button" onclick="isiSekarang(this)">⏰ Sekarang</button></td></tr>`;
+ santriData=await fetchSantri();
+let absMap={};
+try{
+const tgl=document.getElementById('tanggal').value;
+const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl);
+const j=await r.json();
+const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
+arr.forEach(a=>{const n=ambilNama(a); if(n) absMap[n.trim()]={status:a.status||"Hadir",jamDatang:a.jamDatang||"",jamPulang:a.jamPulang||"17:00",keterangan:a.keterangan||""};});
+}catch(e){}
+    let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
+santriData.forEach(s=>{
+const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:jamWIB(),jamPulang:"17:00",keterangan:""};
+  h+=`<tr data-nama="${s.nama}"><td><b>${s.nama}</b><br><span class="badge ${d.jamDatang>"07:05"?"telat":"aman"}">${d.jamDatang>"07:05"?"🔴 TELAT":"TEPAT WAKTU"}</span></td><td><select class="status"><option ${d.status==="Hadir"?"selected":""}>Hadir</option><option ${d.status==="Terlambat"?"selected":""}>Terlambat</option><option ${d.status==="Izin"?"selected":""}>Izin</option><option ${d.status==="Sakit"?"selected":""}>Sakit</option><option ${d.status==="Alfa"?"selected":""}>Alfa</option></select></td><td><input type="time" class="jamDatang" value="${d.jamDatang}"></td><td><input type="time" class="jamPulang" value="${d.jamPulang}"></td><td><input class="ket" value="${d.keterangan}" placeholder="Keterangan"></td><td><button type="button" onclick="isiSekarang(this)">⏰ Sekarang</button></td></tr>`;
   });
   h+='</table>'; document.getElementById('list').innerHTML=h;
   document.querySelectorAll("[data-nama]").forEach(tr=>{
