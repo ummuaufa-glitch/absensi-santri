@@ -87,7 +87,7 @@ absMap[n.trim()]={status:a.status||"Hadir",jamDatang:jd,jamPulang:jp,keterangan:
   }catch(e){}
     let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
 santriData.filter(s=>{let k=String(s.kelas||s.Kelas||""); let ka=String(kelasAktif||""); return !ka||k.includes(ka)||ka.includes(k)||k.replace(/\D/g,"")===ka.replace(/\D/g,"");}).forEach(s=>{
-const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:jamWIB(),jamPulang:"17:00",keterangan:""};
+const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:(tgl===new Date().toLocaleDateString('en-CA')?jamWIB():""),jamPulang:"",keterangan:""}
   h+=`<tr data-nama="${s.nama}"><td><b>${s.nama}</b><br><span class="badge ${d.jamDatang>"07:05"?"telat":"aman"}">${d.jamDatang>"07:05"?"🔴 TELAT":"TEPAT WAKTU"}</span></td><td><select class="status"><option ${d.status==="Hadir"?"selected":""}>Hadir</option><option ${d.status==="Terlambat"?"selected":""}>Terlambat</option><option ${d.status==="Izin"?"selected":""}>Izin</option><option ${d.status==="Sakit"?"selected":""}>Sakit</option><option ${d.status==="Alfa"?"selected":""}>Alfa</option></select></td><td><input type="time" class="jamDatang" value="${d.jamDatang}"></td><td><input type="time" class="jamPulang" value="${d.jamPulang}"></td><td><input class="ket" value="${d.keterangan}" placeholder="Keterangan"></td><td><button type="button" onclick="isiSekarang(this)">⏰ Sekarang</button></td></tr>`;
   });
   h+='</table>'; document.getElementById('list').innerHTML=h;
