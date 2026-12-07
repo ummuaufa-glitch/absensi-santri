@@ -60,12 +60,13 @@ function draftKey(){
   const tgl=document.getElementById("tanggal").value;
   return tgl+"_"+kelasAktif;
 }
-function simpanDraftDariLayar(){
-  if(!kelasAktif) return;
-  const key=draftKey();
-  if(!draft[key]) draft[key]={};
+let terakhirKey="";
+  function simpanDraftDariLayar(){
+ if(!terakhirKey) return;
+  
+  if(!draft[terakhirKey]) draft[terakhirKey]={};
   document.querySelectorAll("[data-nama]").forEach(tr=>{
-    draft[key][tr.dataset.nama]={status:tr.querySelector(".status").value,jamDatang:tr.querySelector(".jamDatang").value,jamPulang:tr.querySelector(".jamPulang").value,keterangan:tr.querySelector(".ket").value};
+    draft[terakhirKey][tr.dataset.nama]={status:tr.querySelector(".status").value,jamDatang:tr.querySelector(".jamDatang").value,jamPulang:tr.querySelector(".jamPulang").value,keterangan:tr.querySelector(".ket").value};
   }); updateDraft();
 }
 function updateDraft(){
@@ -78,6 +79,7 @@ async function loadSantri(){
   const kelas=document.getElementById('kelas').value; kelasAktif=kelas;
   const tgl=document.getElementById('tanggal').value;
   const key=draftKey();
+  terakhirKey=key;
   document.getElementById('list').innerHTML="Memuat...";
   santriData=await fetchSantri();
   let absMap={};
