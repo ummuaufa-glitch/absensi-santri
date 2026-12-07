@@ -80,8 +80,10 @@ const tgl=document.getElementById('tanggal').value;
 const r=await fetch(SCRIPT_URL+"?action=getAbsensi&tanggal="+tgl);
 const j=await r.json();
 const arr=Array.isArray(j)?j:(j.data||j.absensi||[]);
-arr.forEach(a=>{const n=ambilNama(a); if(n) absMap[n.trim()]={status:a.status||"Hadir",jamDatang:a.jamDatang||"",jamPulang:a.jamPulang||"17:00",keterangan:a.keterangan||""};});
-}catch(e){}
+arr.forEach(a=>{const n=ambilNama(a); if(n){
+let jd=String(a.jamDatang||"").replaceAll(".",":").slice(0,5);
+let jp=String(a.jamPulang||"17:00").replaceAll(".",":").slice(0,5);
+absMap[n.trim()]={status:a.status||"Hadir",jamDatang:jd,jamPulang:jp,keterangan:a.keterangan||""};}});
     let h='<table><tr><th>Nama</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th><th>Keterangan</th><th>Aksi</th></tr>';
 santriData.forEach(s=>{
 const d=(absMap[s.nama])||(draft[kelas]&&draft[kelas][s.nama])||{status:"Hadir",jamDatang:jamWIB(),jamPulang:"17:00",keterangan:""};
