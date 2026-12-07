@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px
 </div>
 </div>
 <script>
-const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwbar4TPLwnP0CY9iG2xD04b05uNGgm6_-jbqz_pdyoXGRqnUZpBHQqUS9fmuibblomlQ/exec";
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw_-2zAk9PvqUpAGinYz9NhV1x1qK4Dddhx9EkQ_yeIebKiXhAOb9sKooGbyeKtLZTXxA/exec";
 document.getElementById('tanggal').valueAsDate = new Date();
 function jamWIB(){ return new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hour12:false}); }
 function show(id,btn){ ['absen','rekap','kelola'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none'); document.querySelectorAll('.tabs button').forEach(b=>b.classList.remove('on')); btn.classList.add('on'); if(id==='kelola') loadDaftar(); }
