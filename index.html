@@ -132,7 +132,11 @@ async function loadRekap(){
   const r=await fetch(SCRIPT_URL+`?action=getRekap&kelas=${k}&dari=${d}&sampai=${s}`); const data=await r.json();
   let arr=Array.isArray(data)?data:(data.data||[]);
   let h='<table><tr><th>Tanggal</th><th>Nama</th><th>Kelas</th><th>Status</th><th>Jam Datang</th><th>Jam Pulang</th></tr>';
-  arr.forEach(x=>h+=`<tr><td>${x.tanggal||x.Tanggal||""}</td><td>${ambilNama(x)||x.nama||""}</td><td>${ambilKelas(x)||x.kelas||""}</td><td>${x.status||x.Status||""}</td><td>${x.jamDatang||x.jam_datang||""}</td><td>${x.jamPulang||x.jam_pulang||""}</td></tr>`);
+  arr.forEach(x=>{
+  let st = String(x.status||x.Status||"");
+  let isTelat = st.toLowerCase().includes("terlambat") || st.toLowerCase().includes("telat");
+  h+=`<tr style="${isTelat ? 'background:#ffe1e1' : ''}"><td>${x.tanggal||x.Tanggal||""}</td><td>${ambilNama(x)||x.nama||""}</td><td>${ambilKelas(x)||x.kelas||""}</td><td><span class="badge ${isTelat ? 'telat' : 'aman'}">${st}</span></td><td>${x.jamDatang||x.jam_datang||""}</td><td>${x.jamPulang||x.jam_pulang||""}</td></tr>`;
+});
   document.getElementById("rekapHasil").innerHTML=h+'</table>';
 }
 async function loadDaftar(){
